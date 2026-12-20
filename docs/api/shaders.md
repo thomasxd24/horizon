@@ -48,6 +48,7 @@ name = "Soft Light"
 version = "1.0.0"
 api = "0.2"                # the shader API line the WGSL is written for
 post_opaque = true         # optional, let post passes read the world before translucent terrain
+blocks = true              # optional, needs [[post]] or [[before_world]]: `block_at`, the blocks around the camera, in the passes that name it
 description = "..."        # optional, like authors and license
 shared = ["common.wgsl"]   # optional: WGSL put before every stage's file, in order
 
@@ -335,6 +336,13 @@ An overlay showing what each pass draws (F3 already shows what each costs).
 
 ## Changelog
 
+- 2026-12-20: API 0.2 (addition, experimental): `blocks = true` at the manifest root gives the post, compute and
+  `[[before_world]]` passes whose files name them the blocks around the camera: `block_at(cell)` returns a
+  `GridBlock` with the block's `[[materials]]` id (as `RayHit.material` reports it), its fluid and the fluid's amount,
+  and whether it isn't air, over a 128³ grid moved in 16-block steps (`block_cell`, `block_corner`, `block_grid`,
+  bindings 84 and 85). For packs that voxelize the world: caustics, water depth, flood-fill light (#25548). The
+  names are taken only in the passes that name one, and a pack without the key, or whose files name none, binds
+  nothing and builds no grid. An older 0.2 build refuses a pack with the key.
 - 2026-12-19: API 0.2 (change, experimental; an older 0.2 build refuses a pack past 16 `[[resource]]` entries, 4
   `[[before_world]]` entries or 32 MiB of buffers): a pack may declare 32 `[[resource]]` entries (was 16), still from
   binding 96 of group 3, two bindings each, now up to 159; 8 `[[before_world]]` entries (was 4), as many as compute
