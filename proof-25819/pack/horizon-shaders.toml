@@ -1,0 +1,10 @@
+schema = 1
+id = "block_at_proof"
+name = "block_at proof"
+version = "1.0.0"
+api = "0.2"
+blocks = true
+description = "PR #25819 proof: tints every pixel by the block block_at reads there, plus a top-down map of the grid."
+
+[[post]]
+file = "post.wgsl"
