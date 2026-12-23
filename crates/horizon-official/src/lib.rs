@@ -76,6 +76,12 @@ pub fn register() {
         entry: horizon_inventory::entry,
         legacy_preferences: horizon_inventory::settings::legacy_preferences,
     });
+    horizon_game::register_builtin_mod(horizon_game::BuiltinMod {
+        built: horizon_t94proof::BUILT,
+        manifest_toml: horizon_t94proof::MANIFEST_TOML,
+        entry: horizon_t94proof::entry,
+        legacy_preferences: |_, _, _| {},
+    });
     let late = PARTS.into_iter().map(hooks::register);
     let late = late.chain(STORES.into_iter().map(settings::register));
     let late = late.chain(MOD_LINKS.iter().map(mod_links::register));

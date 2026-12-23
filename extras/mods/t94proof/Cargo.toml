@@ -1,0 +1,10 @@
+[package]
+name = "horizon-t94proof"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+mod_api = { package = "horizon-mod-api", path = "../../../crates/horizon-mod-api" }

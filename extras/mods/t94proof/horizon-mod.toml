@@ -1,0 +1,9 @@
+id = "t94proof"
+name = "T94 Proof"
+version = "0.1.0"
+description = "Throwaway proof mod for item_count_text, item_activation and the render_living_pre tint."
+authors = ["Thomas Tse"]
+api = "0.2"
+side = "client"
+builtin = true
+default_enabled = true
