@@ -7,4 +7,4 @@ api = "0.2"
 side = "client"
 builtin = true
 default_enabled = true
-capabilities = []
+capabilities = ["registries"]
