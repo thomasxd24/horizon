@@ -190,41 +190,78 @@ mod tests {
         );
     }
 
+    /// Saved as Create World saves the editor's stems, then opened twice as any world is.
     #[test]
     #[ignore = "daily"]
     fn a_choice_a_preset_editor_saved_is_read_back_in_the_world() {
         use horizon_core::nbt::Tag;
-        let settings = Tag::compound([
-            ("seed", Tag::Long(123)),
-            (
-                "dimensions",
-                Tag::compound([(
-                    "minecraft:overworld",
+        use std::sync::{Arc, Mutex};
+
+        struct Reader(Arc<Mutex<Vec<(String, Option<Tag>)>>>);
+        #[mod_api::__subscriptions]
+        impl Hooks for Reader {
+            fn level_load(
+                &self,
+                host: &mut dyn mod_api::ServerHost,
+                event: &mut mod_api::LevelLoadEvent<'_>,
+            ) {
+                let size = host.world_gen_dimensions().and_then(|stems| {
+                    let stem = stems.get(&"minecraft:overworld".into())?;
+                    stem.get("generator")?.get("example:size").cloned()
+                });
+                let heard = (event.dimension.to_owned(), size);
+                self.0.lock().unwrap().push(heard);
+            }
+        }
+
+        let stems = Tag::compound([(
+            "minecraft:overworld",
+            Tag::compound([
+                ("type", Tag::String("minecraft:overworld".into())),
+                (
+                    "generator",
                     Tag::compound([
-                        ("type", Tag::String("minecraft:overworld".into())),
-                        (
-                            "generator",
-                            Tag::compound([
-                                ("type", Tag::String("minecraft:noise".into())),
-                                ("example:size", Tag::Int(32)),
-                            ]),
-                        ),
+                        ("type", Tag::String("minecraft:debug".into())),
+                        ("example:size", Tag::Int(32)),
                     ]),
-                )]),
-            ),
-        ]);
-        crate::game::native_entity_refs::tests::with_game(|game| {
-            game.level.world_gen_settings = Some(settings.clone());
-            let host: &dyn mod_api::ServerHost = game;
-            let stems = host.world_gen_dimensions().unwrap();
-            let generator = stems
-                .get(&"minecraft:overworld".into())
-                .and_then(|stem| stem.get("generator"))
-                .unwrap();
-            assert_eq!(generator.get("example:size"), Some(&Tag::Int(32)));
+                ),
+            ]),
+        )]);
+        let scratch = tempfile::tempdir().unwrap();
+        let world = scratch.path().join("world");
+        let heard = Arc::new(Mutex::new(Vec::new()));
+        let mods = vec![ModEntry::new("example", Box::new(Reader(heard.clone())))];
+        mod_platform::testing::with_mods(mods.into(), || {
+            for create in [true, false] {
+                crate::game::native_entity_refs::tests::with_game(|game| {
+                    let options = WorldOptions {
+                        preset_dimensions: Some(stems.clone()),
+                        ..WorldOptions::default()
+                    };
+                    let mut request = crate::game::world_loading::WorldRequest::new(
+                        "world",
+                        Some("world"),
+                        Some(1),
+                        true,
+                        create.then_some(&options),
+                        Arc::new(horizon_client::gamerules::RuleRegistry::vanilla()),
+                    )
+                    .unwrap();
+                    request.save_root = world.clone();
+                    game.load_world(request).unwrap();
+                    assert_eq!(
+                        *heard.lock().unwrap(),
+                        [("minecraft:overworld".to_owned(), Some(Tag::Int(32)))],
+                        "created: {create}"
+                    );
+                    heard.lock().unwrap().clear();
+                    game.save_game_with(true).unwrap();
+                });
+            }
         });
         crate::game::native_entity_refs::tests::with_client_game(|game| {
-            game.level.world_gen_settings = Some(settings.clone());
+            let settings = Tag::compound([("dimensions", stems.clone())]);
+            game.level.world_gen_settings = Some(settings);
             assert!(game.world_gen_dimensions().is_none(), "not on a client");
         });
     }
