@@ -439,16 +439,17 @@ fn draw_now(
         items_flat_lights()
     };
     let bounds = oversized_bounds(state, x, y);
-    let rect = if bounds.is_some() {
-        [
-            f32::NEG_INFINITY,
-            f32::NEG_INFINITY,
-            f32::INFINITY,
-            f32::INFINITY,
-        ]
-    } else {
-        [x, y, x + 16.0, y + 16.0]
-    };
+    let rect =
+        if bounds.is_some() || (std::env::var_os("BRK_FLAG").is_some() && state.oversized_in_gui) {
+            [
+                f32::NEG_INFINITY,
+                f32::NEG_INFINITY,
+                f32::INFINITY,
+                f32::INFINITY,
+            ]
+        } else {
+            [x, y, x + 16.0, y + 16.0]
+        };
     let rect = match scissor {
         Some([x0, y0, x1, y1]) => [
             rect[0].max(x0),
@@ -1107,6 +1108,49 @@ mod tests {
             None,
             "16-by-16 uses the normal item atlas, even when translated"
         );
+    }
+
+    /// Vanilla draws a flagged item no larger than a slot into the item atlas, scissored to its
+    /// slot (`GuiItemAtlas.drawToSlot`), however its model is translated.
+    #[test]
+    fn flagged_slot_sized_item_is_clipped_to_its_slot() {
+        let renderer = test_item_renderer();
+        let rect = Rect {
+            u0: 0.0,
+            v0: 0.0,
+            u1: 0.5,
+            v1: 0.5,
+            w: 16,
+            h: 16,
+        };
+        let sprites = HashMap::from([("item/apple".to_owned(), rect)]);
+        let drawn_x = |shift: f32| {
+            let at = Vec3::new(shift - 0.5, -0.5, 0.0);
+            let baked = test_baked_quad_model("minecraft:item/apple", 0, 0.0);
+            let mut layer = test_layer(baked, vec![], Mat4::from_translation(at), false);
+            layer.extents = Arc::new(vec![at, at + Vec3::new(1.0, 1.0, 0.0)]);
+            let mut state = test_state(vec![layer]);
+            state.oversized_in_gui = true;
+            let mut batch = HudBatch::scratch([320, 240]);
+            draw_now(
+                &state,
+                &renderer,
+                &sprites,
+                &super::super::NoHost,
+                &mut batch,
+                10.0,
+                20.0,
+                0.0,
+                0.0,
+                0.0,
+                None,
+            );
+            batch.vertices.iter().map(|v| v.pos[0]).collect::<Vec<_>>()
+        };
+        let half = drawn_x(0.5);
+        assert!(!half.is_empty());
+        assert!(half.iter().all(|&x| (10.0..=26.0).contains(&x)), "{half:?}");
+        assert!(drawn_x(2.0).is_empty());
     }
 
     fn hash_of(value: &impl std::hash::Hash) -> u64 {

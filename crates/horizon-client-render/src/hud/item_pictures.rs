@@ -49,7 +49,15 @@ impl HudBatch {
         }
         let start = self.vertices.len();
         native(self);
-        if vertices.is_empty() || start == self.vertices.len() {
+        // `GuiRenderState.addItem`: an item whose picture is wholly scissored is not extracted.
+        // Any other is, even if the native draw kept nothing: the blit's shader may move it.
+        let scissored_out = clip.is_some_and(|[x0, y0, x1, y1]| {
+            x.max(x0) >= (x + w).min(x1) || y.max(y0) >= (y + h).min(y1)
+        });
+        if vertices.is_empty()
+            || scissored_out
+            || (std::env::var_os("BRK_EMPTY").is_some() && start == self.vertices.len())
+        {
             return;
         }
         let picture = Arc::new(ItemPicture {
@@ -167,12 +175,19 @@ impl Pictures {
         self.used.get(&id).map(|&i| &self.surfaces[i].group)
     }
 
+    #[cfg(test)]
+    pub(super) fn sizes(&self) -> Vec<[u32; 2]> {
+        self.surfaces.iter().map(|s| s.size).collect()
+    }
+
+    /// `scale`: framebuffer pixels per GUI pixel, a scaled screenshot's zoom included.
     pub(super) fn prepare(
         &mut self,
         device: &wgpu::Device,
         uploads: &mut Uploads,
         encoder: &mut wgpu::CommandEncoder,
         batch: &HudBatch,
+        scale: f32,
         item: &Gui,
         pack: Option<&PackText>,
     ) {
@@ -189,7 +204,12 @@ impl Pictures {
         const PIXEL_BUDGET: u64 = 8 * 1024 * 1024;
         let mut pixels = 0;
         for picture in &batch.item_pictures {
-            let size = picture.size.map(|v| (v * batch.scale).round() as u32);
+            let scale = if std::env::var_os("BRK_ZOOM").is_some() {
+                batch.scale
+            } else {
+                scale
+            };
+            let size = picture.size.map(|v| (v * scale).round() as u32);
             let area = u64::from(size[0]) * u64::from(size[1]);
             if size.iter().any(|&v| v == 0 || v > limit) || area > PIXEL_BUDGET - pixels {
                 continue;
@@ -230,8 +250,8 @@ impl Pictures {
             self.vertices.clear();
             self.vertices
                 .extend(picture.vertices.iter().map(|v| HudVertex {
-                    pos: v.pos.map(|p| p * batch.scale),
-                    depth: v.depth * batch.scale,
+                    pos: v.pos.map(|p| p * scale),
+                    depth: v.depth * scale,
                     ..*v
                 }));
             let buffer = self.buffer.as_ref().expect("picture vertex storage");

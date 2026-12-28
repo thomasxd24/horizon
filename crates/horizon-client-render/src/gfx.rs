@@ -6626,6 +6626,8 @@ impl Renderer {
     /// row the game ends, as running out of memory did before.
     fn frame_given_up(&mut self) {
         self.static_entity_pool.clear();
+        // Optional textures kept between frames: the required allocation may need their room.
+        self.hud.release_item_pictures();
         // Its last frame may be this one, never shown, and its target one that failed to be made.
         self.motion_guide = None;
         self.world_post.drop_motion();

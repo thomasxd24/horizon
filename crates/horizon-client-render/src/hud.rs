@@ -4909,10 +4909,17 @@ impl HudRenderer {
     /// (#13624) dropped their uploads.
     pub fn forget_pictures(&mut self) {
         self.pictures.clear();
+        if std::env::var_os("BRK_FORGET").is_none() {
+            self.item_pictures.clear();
+        }
         // The discarded encoder also contained any sprite animation updates.
         for (_, _, previous) in &mut self.sprite_animations {
             *previous = (usize::MAX, 0, 0);
         }
+    }
+    /// Gives back the oversized items' textures: they are made again by the next `prepare`.
+    pub(crate) fn release_item_pictures(&mut self) {
+        self.item_pictures.clear();
     }
     /// Stage `patches` into the shared atlas texture.
     pub fn upload_patches(
@@ -5030,6 +5037,7 @@ impl HudRenderer {
                 uploads,
                 encoder,
                 batch,
+                batch.scale * self.zoom,
                 item,
                 self.pack_blit.as_ref(),
             );

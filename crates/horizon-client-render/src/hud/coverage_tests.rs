@@ -1280,6 +1280,36 @@ fn oversized_item_blit_moves_a_picture_by_its_gl_origin_marker() {
         [[0; 4], [0; 4], cyan, cyan, [0; 4], [0; 4], magenta, cyan].concat()
     );
     assert_eq!(mask, [0, 0, 255, 255].repeat(2));
+
+    // Partly inside the scissor, and the native draw kept nothing: the shader still moves it in.
+    let mut clipped = HudBatch::scratch([4, 2]);
+    clipped.item_picture(
+        [0.0, 0.0, 2.0, 2.0],
+        Some([1.0, 0.0, 4.0, 2.0]),
+        [(points, uv, normal, u32::MAX, material)].into_iter(),
+        |_| {},
+    );
+    gpu.prepare(&clipped);
+    let (moved, _) = gpu.draw(&clipped, 0.0, 0.0, true);
+    assert_eq!(moved, pixels);
+
+    // Wholly scissored: vanilla's `GuiRenderState.addItem` does not extract it.
+    let mut outside = HudBatch::scratch([4, 2]);
+    outside.item_picture(
+        [0.0, 0.0, 2.0, 2.0],
+        Some([2.0, 0.0, 4.0, 2.0]),
+        [(points, uv, normal, u32::MAX, material)].into_iter(),
+        |_| {},
+    );
+    assert!(outside.vertices.is_empty());
+
+    // A scaled screenshot captures the item at its own resolution.
+    assert_eq!(gpu.hud.item_pictures.sizes(), [[2, 2]]);
+    gpu.hud.zoom = 2.0;
+    gpu.prepare(&batch);
+    assert_eq!(gpu.hud.item_pictures.sizes(), [[4, 4]]);
+    gpu.hud.forget_pictures();
+    assert!(gpu.hud.item_pictures.sizes().is_empty());
 }
 
 #[test]
