@@ -41,6 +41,7 @@ fn view(every_face: bool) -> external::ShadowView {
         unculled: None,
         every_face,
         view_casters: true,
+        light_reach: false,
         depth_planes: false,
     }
 }

@@ -301,6 +301,7 @@ impl NativeFrame {
             unculled: None,
             every_face: false,
             view_casters: false,
+            light_reach: false,
             depth_planes: true,
         })
     }

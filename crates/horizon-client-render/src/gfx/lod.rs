@@ -940,6 +940,7 @@ mod tests {
             unculled: None,
             every_face: false,
             view_casters: false,
+            light_reach: false,
             depth_planes: true,
         };
         let cull = ShadowCull {

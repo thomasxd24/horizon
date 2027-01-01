@@ -550,6 +550,7 @@ fn the_shadow_pass_draws_terrain_outside_the_pack_s_planes() {
             unculled: None,
             every_face: true,
             view_casters: false,
+            light_reach: false,
             depth_planes: depth,
         };
         let cull = ShadowCull {

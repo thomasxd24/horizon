@@ -21,6 +21,13 @@ impl ExternalPipeline for PackPost {
             },
             every_face: true,
             view_casters: true,
+            light_reach: self.shadow_culling == horizon_shaders::ShadowCulling::On
+                && shadow.fov.is_none()
+                && self.can_cache_shadows()
+                && !(self.shadow_terrain.iter())
+                    .chain(&self.shadow_terrain_cutout)
+                    .chain(&self.shadow_water)
+                    .any(|pass| pass.buffers),
             depth_planes: false,
         })
     }

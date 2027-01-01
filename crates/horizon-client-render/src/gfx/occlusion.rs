@@ -1202,6 +1202,11 @@ impl Occlusion {
             landed: 0,
         }
     }
+    /// The faces the section at `key` connects (`mesher::visibility`): all of them for one not
+    /// meshed yet.
+    pub(super) fn connects(&self, key: SectionKey) -> u64 {
+        self.columns.get(key)
+    }
     pub fn set(&mut self, key: SectionKey, vis: u64) {
         let before = self.columns.get(key);
         if self.columns.set(key, vis) {

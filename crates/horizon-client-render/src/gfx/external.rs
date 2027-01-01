@@ -657,6 +657,10 @@ pub struct ShadowView {
     /// maps fit keeping only those with `shadow.culling` unset (#8464): under a noon sun, only
     /// the terrain above the ground the camera sees; with a low sun ahead, none behind the camera.
     pub view_casters: bool,
+    /// Whether the map only tells what is nearest the light, along parallel rays: the sections
+    /// no ray reaches are then left out (`shadow_light`). Not for a pass that also records the
+    /// terrain it is given, or that moves it.
+    pub light_reach: bool,
     /// Whether the projection's near and far planes in `cull` drop sections too. Our probes'
     /// Iris 1.11.7 maps hold the terrain at every depth we put it along the light (from 535 blocks
     /// beyond the shadow camera to about 120 before it), whatever `shadowNearPlane` and

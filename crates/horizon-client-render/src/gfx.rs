@@ -815,6 +815,7 @@ mod screenshot;
 pub use screenshot::{PendingScreenshot, ScreenshotSave};
 mod screenshot_readback;
 mod setup;
+mod shadow_light;
 mod shadow_lists;
 #[doc(hidden)]
 pub mod stars;
@@ -1830,6 +1831,7 @@ pub struct Renderer {
     shadow_boxed_scratch: Vec<resident::Visible>,
     /// Shadow visible seen section keys, retained between frames.
     shadow_seen_scratch: crate::fast_hash::FxHashSet<SectionKey>,
+    shadow_light: shadow_light::LightReach,
     /// Shadow translucent section draws, retained between frames.
     shadow_translucent_scratch: Vec<(u64, [u32; 5], (u32, Option<u32>))>,
     /// The frame's visible sections with translucent quads (`draw_frame`),
@@ -2738,6 +2740,7 @@ impl Renderer {
             lod_leaving_scratch: crate::fast_hash::FxHashSet::default(),
             shadow_boxed_scratch: Vec::new(),
             shadow_seen_scratch: crate::fast_hash::FxHashSet::default(),
+            shadow_light: Default::default(),
             shadow_translucent_scratch: Vec::new(),
             translucent_scratch: Vec::new(),
             pack_lava_layers: Vec::new(),

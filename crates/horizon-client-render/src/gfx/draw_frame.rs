@@ -491,6 +491,21 @@ impl Renderer {
                     |_, _| false,
                     &mut boxed,
                 );
+                if v.light_reach && v.view_casters && self.world_warp.is_none() {
+                    let min_y = self.sections.min_y();
+                    let (x, z) = resident::camera_column(camera);
+                    let inner = i64::from(radius - 1).max(0);
+                    self.shadow_light.retain(
+                        &mut boxed,
+                        v.light.to_array(),
+                        |key| self.occlusion.connects(key),
+                        |key| {
+                            let (dx, dz) = (i64::from(key.0 - x), i64::from(key.2 - z));
+                            let low = resident::origin(key, min_y, camera).as_vec3();
+                            dx * dx + dz * dz <= inner * inner && light.intersects(low, low + 16.0)
+                        },
+                    );
+                }
                 seen.clear();
                 seen.extend(shadow_visible.iter().map(|s| s.key));
                 shadow_visible.extend(boxed.drain(..).filter(|s| !seen.contains(&s.key)));
