@@ -2883,7 +2883,7 @@ impl Renderer {
                 msaa_on,
             },
         );
-        self.run_world_pass(
+        let empty_world = self.run_world_pass(
             &mut encoder,
             world_pass::WorldPassInput {
                 frame,
@@ -2998,6 +2998,7 @@ impl Renderer {
                     frame,
                     color,
                     depth,
+                    empty_world,
                     view_target: &view_target,
                     target_texture: &target_texture,
                     shadow_lods: &shadow_lods,

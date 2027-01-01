@@ -29,6 +29,9 @@ pub enum WorldBoundary {
 #[derive(Clone, Copy, Default)]
 pub struct ModFrame<'a> {
     pub primitives: Option<&'a WorldPrimitives>,
+    /// The colour the scaled world was cleared to, where nothing was drawn over it: the pack
+    /// starts from a clear instead of a copy. `None` where the world may hold anything else.
+    pub empty_world: Option<wgpu::Color>,
     /// The renderer has ruled out all later readers of the scaled world's depth.
     pub skip_depth_export: bool,
     pub uniforms: &'a [(&'static str, PackUniformValue)],

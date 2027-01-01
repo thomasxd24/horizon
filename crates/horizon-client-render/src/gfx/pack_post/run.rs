@@ -513,7 +513,9 @@ impl PackPost {
         }
 
         // The world into colortex0 and depthtex0, flipped to GL's rows, and the clears.
+        let empty_world = mods.empty_world;
         if let Some(blit) = &self.blit
+            && empty_world.is_none()
             && self
                 .blit_group
                 .as_ref()
@@ -537,7 +539,15 @@ impl PackPost {
         }
         if let Some(blit) = &self.blit {
             // The blit leaves a three-channel colortex0's alpha at the 1 it starts with.
-            let world_ops = if self.rgb & 1 != 0 {
+            let world_ops = if let Some(color) = empty_world {
+                wgpu::Operations {
+                    load: wgpu::LoadOp::Clear(wgpu::Color {
+                        a: if self.rgb & 1 != 0 { 1.0 } else { color.a },
+                        ..color
+                    }),
+                    store: wgpu::StoreOp::Store,
+                }
+            } else if self.rgb & 1 != 0 {
                 wgpu::Operations {
                     load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
                     store: wgpu::StoreOp::Store,
@@ -572,9 +582,14 @@ impl PackPost {
                 ),
                 ..Default::default()
             });
-            pass.set_pipeline(&blit.0);
-            pass.set_bind_group(0, self.blit_group.as_ref().map(|g| &g.1), &[]);
-            pass.draw(0..3, 0..1);
+            // An empty world is what the clears above left. Writing its depth from a shader would
+            // also cost desktop GPUs the depth buffer's fast clear and compression, which the
+            // terrain drawn next tests against.
+            if empty_world.is_none() {
+                pass.set_pipeline(&blit.0);
+                pass.set_bind_group(0, self.blit_group.as_ref().map(|g| &g.1), &[]);
+                pass.draw(0..3, 0..1);
+            }
         }
 
         // The world and the clears just rewrote the buffers' first levels.

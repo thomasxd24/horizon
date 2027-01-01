@@ -51,6 +51,8 @@ pub(super) struct ClassicPackPost<'a, 'f> {
     pub(super) frame: &'a Frame<'f>,
     pub(super) color: &'a wgpu::TextureView,
     pub(super) depth: &'a wgpu::TextureView,
+    /// What `color` was cleared to, where the world pass drew nothing ([`pack_post::ModFrame`]).
+    pub(super) empty_world: Option<wgpu::Color>,
     pub(super) view_target: &'a wgpu::TextureView,
     pub(super) target_texture: &'a wgpu::Texture,
     pub(super) shadow_lods: &'a [lod::Visible],
@@ -263,6 +265,7 @@ impl Renderer {
             frame,
             color,
             depth,
+            empty_world,
             view_target,
             target_texture,
             shadow_lods,
@@ -514,6 +517,7 @@ impl Renderer {
             pack_post::ModFrame {
                 primitives: routed_in_pack.then_some(&self.world_primitives),
                 uniforms: frame.world_primitives.pack_uniforms,
+                empty_world,
                 // Only the raw hook and MSAA post chains (post_depth) can read scaled
                 // depth here. Text and primitives below convert depthtex0 separately.
                 skip_depth_export: !(raw_world || msaa_depth && post_reads_depth),

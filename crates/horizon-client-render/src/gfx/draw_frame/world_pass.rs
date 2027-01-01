@@ -76,12 +76,77 @@ pub(super) struct WorldPassInput<'a, 'f> {
     pub(super) debug_top: u32,
 }
 
+impl WorldPassInput<'_, '_> {
+    /// Whether a shader pack draws all there is to see, so that [`Renderer::run_world_pass`]
+    /// only clears. Anything it may draw must answer here: a wrong `true` loses that draw.
+    fn pack_draws_all(&self) -> bool {
+        let frame = self.frame;
+        let sky = self.pack_draws_sky
+            && !self.native_sky_pass
+            && !frame.end_sky
+            && self.visible_stars.is_none()
+            && (self.celestial_vertices == 0 || self.pack_draws_celestial);
+        let terrain =
+            self.pack_draws_terrain && (self.translucent_draws == 0 || self.pack_draws_water);
+        let entities = self.counts.world_quads == 0
+            && self.static_entity_quads == 0
+            && self.additive_quads == 0
+            && frame.lightning.bolts.is_empty();
+        let air = !self.mod_clouds
+            && (!self.clouds_in_view || self.pack_draws_clouds)
+            && (self.weather_quads == 0 || self.pack_draws_weather);
+        let overlays = (self.outline_edges == 0 || self.pack_draws_outline)
+            && self.debug_depth + self.debug_opaque + self.debug_top == 0
+            && frame.border.is_none()
+            && (self.see_through_quads == 0 || self.see_through_after_pack)
+            && !self.pass_primitives
+            && !self.hand_in_world;
+        self.pack_post
+            && !frame.title
+            && !self.msaa_on
+            && !self.oit_on
+            && sky
+            && terrain
+            && entities
+            && air
+            && overlays
+    }
+}
+
+/// `color` as a target of `format` holds it once cleared to it, read back by a shader. `None`
+/// for a format whose rounding isn't reproduced here.
+fn cleared_to(color: wgpu::Color, format: wgpu::TextureFormat) -> Option<wgpu::Color> {
+    let stored = |v: f64| match format {
+        wgpu::TextureFormat::Rgba8Unorm | wgpu::TextureFormat::Bgra8Unorm => {
+            Some((v.clamp(0.0, 1.0) * 255.0).round() / 255.0)
+        }
+        wgpu::TextureFormat::Rgba16Float => Some(v),
+        _ => None,
+    };
+    Some(wgpu::Color {
+        r: stored(color.r)?,
+        g: stored(color.g)?,
+        b: stored(color.b)?,
+        a: stored(color.a)?,
+    })
+}
+
 impl Renderer {
+    /// Returns the colour the world was cleared to where nothing was drawn over it
+    /// ([`WorldPassInput::pack_draws_all`]).
     pub(super) fn run_world_pass(
         &mut self,
         encoder: &mut wgpu::CommandEncoder,
         input: WorldPassInput<'_, '_>,
-    ) {
+    ) -> Option<wgpu::Color> {
+        let empty = (input.pack_draws_all()
+            && self.external.is_none()
+            && self.executor.is_none()
+            && self.prepared_draws.is_empty()
+            && self.skull_draws.as_ref().is_none_or(|s| s.is_empty())
+            && self.entity_dynamic.opaque_runs.is_empty())
+        .then(|| cleared_to(input.clear, input.scaled?.0.texture().format()))
+        .flatten();
         let WorldPassInput {
             frame,
             scaled,
@@ -1780,5 +1845,6 @@ impl Renderer {
                 self.draw_hand(&mut pass, hand_quads, world_quads + additive_quads);
             }
         }
+        empty
     }
 }
